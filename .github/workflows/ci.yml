@@ -15,7 +15,9 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '20'
-      - run: pnpm install
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter web lint --if-present
       - run: pnpm --filter web build --if-present
       - run: pnpm --filter mobile build --if-present
       - run: pnpm -w test --if-present
