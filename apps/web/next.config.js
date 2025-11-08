@@ -1,13 +1,7 @@
-const { withTM } = require('next-transpile-modules')([
-  '@mentark/ui',
-  '@mentark/lib',
-  '@mentark/hooks',
-  '@mentark/config',
-]);
-
-module.exports = withTM({
+/** @type {import('next').NextConfig} */
+const nextConfig = {
   reactStrictMode: true,
-  experimental: { appDir: true },
+  transpilePackages: ['@mentark/ui', '@mentark/lib', '@mentark/hooks', '@mentark/config'],
   webpack: (config) => {
     config.resolve.alias = {
       ...(config.resolve.alias || {}),
@@ -15,4 +9,6 @@ module.exports = withTM({
     };
     return config;
   },
-});
+};
+
+module.exports = nextConfig;
