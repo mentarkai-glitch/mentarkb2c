@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useMutation } from "@tanstack/react-query";
 import { api } from "@mentark/lib";
 import { useUser, type UserState } from "@mentark/hooks";
+import { colors as tokens } from "@mentark/config";
 
 const Button = dynamic(() => import("@mentark/ui").then((m) => m.Button), {
   ssr: false,
@@ -203,7 +204,7 @@ export default function OnboardingPage() {
                     paddingVertical: 12,
                     paddingHorizontal: 24,
                     borderRadius: 9999,
-                    backgroundColor: selectedOption ? "#7c3aed" : "#334155",
+                    backgroundColor: selectedOption ? tokens.accent : tokens.slateStrong,
                     opacity: selectedOption ? 1 : 0.5,
                   }}
                 >
@@ -217,7 +218,7 @@ export default function OnboardingPage() {
                     paddingVertical: 12,
                     paddingHorizontal: 28,
                     borderRadius: 9999,
-                    backgroundColor: canSubmit ? "#22d3ee" : "#334155",
+                    backgroundColor: canSubmit ? tokens.accentAlt : tokens.slateStrong,
                     opacity: canSubmit ? 1 : 0.5,
                   }}
                 >
@@ -297,7 +298,7 @@ export default function OnboardingPage() {
                   paddingVertical: 12,
                   paddingHorizontal: 20,
                   borderRadius: 9999,
-                  backgroundColor: "#334155",
+                  backgroundColor: tokens.slateStrong,
                 }}
               >
                 Restart Flow
@@ -309,7 +310,7 @@ export default function OnboardingPage() {
                   paddingVertical: 12,
                   paddingHorizontal: 16,
                   borderRadius: 9999,
-                  backgroundColor: canSubmit ? "#0ea5e9" : "#334155",
+                  backgroundColor: canSubmit ? tokens.sky : tokens.slateStrong,
                   opacity: canSubmit ? 1 : 0.5,
                 }}
               >

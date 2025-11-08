@@ -1,5 +1,6 @@
 import React from 'react';
 import { Pressable, Text } from 'react-native';
+import { colors } from '@mentark/config';
 
 type ButtonProps = {
   children: React.ReactNode;
@@ -11,9 +12,16 @@ export function Button({ children, onPress, style }: ButtonProps) {
   return (
     <Pressable
       onPress={onPress}
-      style={[{ padding: 12, borderRadius: 10, backgroundColor: '#0f172a' }, style]}
+      style={[
+        {
+          padding: 12,
+          borderRadius: 10,
+          backgroundColor: colors.surface,
+        },
+        style,
+      ]}
     >
-      <Text style={{ color: '#fff', textAlign: 'center' }}>{children}</Text>
+      <Text style={{ color: colors.foreground, textAlign: 'center' }}>{children}</Text>
     </Pressable>
   );
 }
