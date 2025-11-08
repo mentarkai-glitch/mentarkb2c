@@ -1,8 +1,23 @@
-import create from 'zustand';
+import { create } from 'zustand';
 
-type UserProfile = Record<string, unknown>;
+export type ArkPreviewState = {
+  arkId: string;
+  title: string;
+  preview: string;
+};
 
-type UserState = {
+export type UserProfile = {
+  profileId?: string;
+  profileSummary?: {
+    type?: string;
+    strengths?: string[];
+    growthAreas?: string[];
+  };
+  arkPreview?: ArkPreviewState[];
+  [key: string]: unknown;
+};
+
+export type UserState = {
   id?: string;
   profile?: UserProfile;
   setProfile: (profile: UserProfile) => void;

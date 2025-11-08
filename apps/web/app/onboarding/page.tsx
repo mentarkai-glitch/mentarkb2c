@@ -3,6 +3,9 @@
 import { useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import { useMutation } from "@tanstack/react-query";
+import { api } from "@mentark/lib";
+import { useUser, type UserState } from "@mentark/hooks";
 
 const Button = dynamic(() => import("@mentark/ui").then((m) => m.Button), {
   ssr: false,
@@ -59,12 +62,29 @@ const STEPS: Step[] = [
 
 type AnswerMap = Record<string, string>;
 
+type OnboardResponse = {
+  profileSummary: {
+    type: string;
+    strengths: string[];
+    growthAreas: string[];
+  };
+  profileId: string;
+  arkPreview: {
+    arkId: string;
+    title: string;
+    preview: string;
+  }[];
+};
+
 export default function OnboardingPage() {
   const [stepIndex, setStepIndex] = useState(0);
   const [answers, setAnswers] = useState<AnswerMap>({});
+  const [result, setResult] = useState<OnboardResponse | null>(null);
 
-  const isComplete = stepIndex >= STEPS.length;
-  const currentStep = STEPS[stepIndex] ?? STEPS[STEPS.length - 1];
+  const setProfile = useUser((state: UserState) => state.setProfile);
+
+  const isComplete = stepIndex >= STEPS.length || !!result;
+  const currentStep = STEPS[Math.min(stepIndex, STEPS.length - 1)];
 
   const summary = useMemo(() => {
     return [
@@ -83,12 +103,24 @@ export default function OnboardingPage() {
     ];
   }, [answers]);
 
+  const mutation = useMutation({
+    mutationFn: async (payload: AnswerMap) => {
+      const response = await api.post<OnboardResponse>("/mock/onboard", { answers: payload });
+      return response.data;
+    },
+    onSuccess: (data) => {
+      setResult(data);
+      setProfile(data);
+      setStepIndex(STEPS.length);
+    },
+  });
+
   const handleSelect = (stepId: string, option: StepOption) => {
     setAnswers((prev) => ({ ...prev, [stepId]: option.value }));
   };
 
   const goNext = () => {
-    if (stepIndex < STEPS.length) {
+    if (stepIndex < STEPS.length - 1) {
       setStepIndex((v) => v + 1);
     }
   };
@@ -99,10 +131,19 @@ export default function OnboardingPage() {
 
   const reset = () => {
     setAnswers({});
+    setResult(null);
     setStepIndex(0);
   };
 
   const selectedOption = answers[currentStep.id];
+  const canSubmit = Object.keys(answers).length === STEPS.length;
+
+  const handleSubmit = () => {
+    if (!canSubmit || mutation.isPending) {
+      return;
+    }
+    mutation.mutate(answers);
+  };
 
   return (
     <main className="min-h-screen bg-background px-6 py-14 text-slate-100">
@@ -110,7 +151,7 @@ export default function OnboardingPage() {
         <section className="flex-1 space-y-6 rounded-3xl border border-white/10 bg-surface/80 p-8 shadow-glass backdrop-blur">
           <header className="space-y-3">
             <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs uppercase tracking-[0.35em] text-sky-200">
-              Step {Math.min(stepIndex + 1, STEPS.length)} of {STEPS.length}
+              {isComplete ? "Flow Complete" : `Step ${stepIndex + 1} of ${STEPS.length}`}
             </span>
             <h1 className="text-3xl font-semibold leading-tight">{currentStep.prompt}</h1>
             <p className="text-sm text-slate-300 md:text-base">{currentStep.helper}</p>
@@ -146,14 +187,18 @@ export default function OnboardingPage() {
               <button
                 type="button"
                 onClick={goPrev}
-                disabled={stepIndex === 0}
+                disabled={stepIndex === 0 || isComplete}
                 className="rounded-full border border-white/15 px-5 py-2 text-sm font-medium text-slate-200 transition hover:border-white/30 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 Back
               </button>
               {stepIndex < STEPS.length - 1 && (
                 <Button
-                  onPress={goNext}
+                  onPress={() => {
+                    if (selectedOption) {
+                      goNext();
+                    }
+                  }}
                   style={{
                     paddingVertical: 12,
                     paddingHorizontal: 24,
@@ -167,15 +212,16 @@ export default function OnboardingPage() {
               )}
               {stepIndex === STEPS.length - 1 && (
                 <Button
-                  onPress={goNext}
+                  onPress={handleSubmit}
                   style={{
                     paddingVertical: 12,
                     paddingHorizontal: 28,
                     borderRadius: 9999,
-                    backgroundColor: "#22d3ee",
+                    backgroundColor: canSubmit ? "#22d3ee" : "#334155",
+                    opacity: canSubmit ? 1 : 0.5,
                   }}
                 >
-                  See Match
+                  {mutation.isPending ? "Matching..." : "See Match"}
                 </Button>
               )}
             </div>
@@ -185,11 +231,48 @@ export default function OnboardingPage() {
         <aside className="flex w-full max-w-md flex-col gap-6 rounded-3xl border border-white/10 bg-surface/70 p-7 shadow-glass backdrop-blur lg:w-80">
           <h2 className="text-sm font-semibold uppercase tracking-[0.3em] text-sky-200">Preview Outcome</h2>
 
-          {!isComplete ? (
+          {!isComplete && (
             <p className="text-sm text-slate-300">
-              Complete the quick questions to receive a mock profile summary. The full flow will send the answers to
-              the `/api/mock/onboard` route to craft a tailored ARK preview.
+              Complete the quick questions to receive a mock profile summary. This call hits the `/api/mock/onboard`
+              route through the shared axios client.
             </p>
+          )}
+
+          {mutation.isError && (
+            <div className="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-100">
+              Something went wrong. Try again in a moment.
+            </div>
+          )}
+
+          {result ? (
+            <div className="space-y-4">
+              <section className="rounded-2xl border border-white/10 bg-white/[0.04] p-4 text-sm text-slate-200">
+                <div className="text-xs uppercase tracking-[0.35em] text-slate-400">Profile Summary</div>
+                <div className="pt-2 text-base font-semibold">{result.profileSummary.type}</div>
+                <div className="mt-2 text-xs uppercase tracking-[0.25em] text-slate-400">Strengths</div>
+                <ul className="mt-1 list-disc space-y-1 pl-4">
+                  {result.profileSummary.strengths.map((item) => (
+                    <li key={item}>{item}</li>
+                  ))}
+                </ul>
+                <div className="mt-2 text-xs uppercase tracking-[0.25em] text-slate-400">Growth</div>
+                <ul className="mt-1 list-disc space-y-1 pl-4">
+                  {result.profileSummary.growthAreas.map((item) => (
+                    <li key={item}>{item}</li>
+                  ))}
+                </ul>
+              </section>
+
+              <section className="space-y-3">
+                <div className="text-xs uppercase tracking-[0.3em] text-slate-400">ARK Preview</div>
+                {result.arkPreview.map((ark) => (
+                  <div key={ark.arkId} className="rounded-2xl border border-white/10 bg-white/[0.04] p-4">
+                    <div className="text-sm font-semibold text-slate-100">{ark.title}</div>
+                    <p className="mt-2 text-xs text-slate-300">{ark.preview}</p>
+                  </div>
+                ))}
+              </section>
+            </div>
           ) : (
             <ul className="space-y-3 text-sm text-slate-200">
               {summary.map((entry) => (
@@ -203,11 +286,11 @@ export default function OnboardingPage() {
 
           <div className="space-y-2 rounded-2xl border border-white/10 bg-white/[0.04] p-4 text-sm text-slate-300">
             <p className="font-semibold text-slate-100">Next in the flow</p>
-            <p>Route answers to mock API, render ARK cards, and let the student jump directly into the Expo app.</p>
+            <p>Send this payload to Supabase, fetch ARKs, and mirror the experience in the Expo app.</p>
           </div>
 
           <div className="flex flex-col gap-3 pt-1">
-            {isComplete ? (
+            {result ? (
               <Button
                 onPress={reset}
                 style={{
@@ -221,15 +304,16 @@ export default function OnboardingPage() {
               </Button>
             ) : (
               <Button
-                onPress={() => window.alert("In production this will call /api/mock/onboard")}
+                onPress={handleSubmit}
                 style={{
                   paddingVertical: 12,
                   paddingHorizontal: 16,
                   borderRadius: 9999,
-                  backgroundColor: "#0ea5e9",
+                  backgroundColor: canSubmit ? "#0ea5e9" : "#334155",
+                  opacity: canSubmit ? 1 : 0.5,
                 }}
               >
-                Call Mock API
+                {mutation.isPending ? "Calling..." : "Call Mock API"}
               </Button>
             )}
             <Link
