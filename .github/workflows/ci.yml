@@ -1,0 +1,21 @@
+name: CI
+
+on:
+  push:
+    branches: [ develop-b2c, main ]
+  pull_request:
+    branches: [ develop-b2c ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Use Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: pnpm install
+      - run: pnpm --filter web build --if-present
+      - run: pnpm --filter mobile build --if-present
+      - run: pnpm -w test --if-present
